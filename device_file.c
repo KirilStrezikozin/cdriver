@@ -5,33 +5,67 @@
 #include <linux/fs.h>      /* file stuff */
 #include <linux/module.h>  /* THIS_MODULE */
 #include <linux/printk.h>  /* pr_* */
-#include <linux/uaccess.h> /* copy_to_user() */
+#include <linux/slab.h>    /* kmalloc(), kfree() */
+#include <linux/uaccess.h> /* copy_to_user(), copy_from_user() */
+
+#define DEVICE_BUFFER_SIZE 1024
 
 static const char g_s_Hello_World_string[] = "Hello world from kernel mode!\n";
-static const ssize_t g_s_Hello_World_size = sizeof(g_s_Hello_World_string);
+
+static char *g_buffer = NULL;
+/* Number of valid bytes currently queued at the front of g_buffer. */
+static size_t g_buffer_data_size = 0;
 
 static ssize_t device_file_read(struct file *file_ptr, char __user *user_buffer,
                                 size_t count, loff_t *position) {
-  pr_notice("strezikozin-driver: Read from device file offset = %i, read bytes "
-            "count = %u\n",
-            (int)*position, (unsigned int)count);
+  pr_notice(
+      "strezikozin-driver: Read from device file, queued = %u, read bytes "
+      "count = %u\n",
+      (unsigned int)g_buffer_data_size, (unsigned int)count);
 
-  if (*position >= g_s_Hello_World_size)
+  if (g_buffer_data_size == 0)
     return 0;
 
-  if (*position + count > g_s_Hello_World_size)
-    count = g_s_Hello_World_size - *position;
+  if (count > g_buffer_data_size)
+    count = g_buffer_data_size;
 
-  if (copy_to_user(user_buffer, g_s_Hello_World_string + *position, count) != 0)
+  if (copy_to_user(user_buffer, g_buffer, count) != 0)
     return -EFAULT;
 
-  *position += count;
+  g_buffer_data_size -= count;
+  memmove(g_buffer, g_buffer + count, g_buffer_data_size);
+
+  return count;
+}
+
+static ssize_t device_file_write(struct file *file_ptr,
+                                 const char __user *user_buffer, size_t count,
+                                 loff_t *position) {
+  /* Append to the end of the queued data. */
+  size_t offset = g_buffer_data_size;
+
+  pr_notice("strezikozin-driver: Write (append) to device file, queued = %u, "
+            "write bytes count = %u\n",
+            (unsigned int)offset, (unsigned int)count);
+
+  if (offset >= DEVICE_BUFFER_SIZE)
+    return -ENOSPC;
+
+  if (offset + count > DEVICE_BUFFER_SIZE)
+    count = DEVICE_BUFFER_SIZE - offset;
+
+  if (copy_from_user(g_buffer + offset, user_buffer, count) != 0)
+    return -EFAULT;
+
+  g_buffer_data_size = offset + count;
+
   return count;
 }
 
 static const struct file_operations strezikozin_driver_fops = {
     .owner = THIS_MODULE,
     .read = device_file_read,
+    .write = device_file_write,
 };
 
 static const char device_name[] = "strezikozin-driver";
@@ -45,6 +79,17 @@ int register_device(void) {
   int result = 0;
 
   pr_notice("strezikozin-driver: register_device() is called.\n");
+
+  g_buffer = kmalloc(DEVICE_BUFFER_SIZE, GFP_KERNEL);
+  if (!g_buffer) {
+    pr_err("strezikozin-driver: failed to allocate device buffer\n");
+    result = -ENOMEM;
+    goto err_out;
+  }
+
+  /* Copy initial message into buffer so it can be read right away. */
+  g_buffer_data_size = sizeof(g_s_Hello_World_string);
+  memcpy(g_buffer, g_s_Hello_World_string, g_buffer_data_size);
 
   unsigned baseminor = 0;
   unsigned minor_count_required = 1;
@@ -100,6 +145,9 @@ err_unregister_chrdev_region:
   }
 
 err_out:
+  kfree(g_buffer);
+  g_buffer = NULL;
+  g_buffer_data_size = 0;
   return result;
 }
 
@@ -123,5 +171,10 @@ void unregister_device(void) {
     unregister_chrdev_region(g_devno, minor_count_allocated);
     g_devno = 0;
   }
+
+  kfree(g_buffer);
+  g_buffer = NULL;
+  g_buffer_data_size = 0;
+
   pr_info("strezikozin-driver: Unregistered\n");
 }

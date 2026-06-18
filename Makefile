@@ -17,7 +17,7 @@ all :
 clean:
 # run kernel build system to cleanup in current directory
 	$(MAKE) -C $(BUILDSYSTEM_DIR) M=$(PWD) clean
-	rm -f test_read
+	rm -f test_read test_write
 
 load:
 	sudo insmod ./$(TARGET_MODULE).ko
@@ -26,6 +26,9 @@ unload:
 	sudo rmmod ./$(TARGET_MODULE).ko
 
 test_read: test_read.c
+	$(CC) -Wall -o $@ $<
+
+test_write: test_write.c
 	$(CC) -Wall -o $@ $<
 
 endif
