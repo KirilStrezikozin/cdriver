@@ -5,4 +5,4 @@
 __must_check int register_device(void);
 void unregister_device(void);
 
-#endif //DEVICE_FILE_H_
+#endif /* DEVICE_FILE_H_ */

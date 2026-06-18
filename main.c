@@ -2,9 +2,10 @@
 #include <linux/init.h>   /* module_init, module_exit */
 #include <linux/module.h> /* version info, MODULE_LICENSE, MODULE_AUTHOR */
 
-MODULE_DESCRIPTION("Simple Linux driver");
+MODULE_DESCRIPTION(
+    "Block device driver streaming uploaded images to an ST7735R SPI LCD");
 MODULE_LICENSE("GPL");
-MODULE_AUTHOR("Apriorit, Inc");
+MODULE_AUTHOR("Kiril Strezikozin");
 
 static int strezikozin_driver_init(void) {
   int result = 0;
@@ -12,7 +13,7 @@ static int strezikozin_driver_init(void) {
 
   result = register_device();
   if (result) {
-    pr_notice("strezikozin-driver: Failed to register character device\n");
+    pr_notice("strezikozin-driver: Failed to register block device\n");
   }
   return result;
 }
