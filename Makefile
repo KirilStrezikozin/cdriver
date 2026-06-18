@@ -7,7 +7,7 @@ ifneq ($(KERNELRELEASE),)
 
 # If we are running without kernel build system
 else
-	BUILDSYSTEM_DIR:=/lib/modules/$(shell uname -r)/build
+	BUILDSYSTEM_DIR?=/lib/modules/$(shell uname -r)/build
 	PWD:=$(shell pwd)
 
 all : 
@@ -19,10 +19,10 @@ clean:
 	$(MAKE) -C $(BUILDSYSTEM_DIR) M=$(PWD) clean
 
 load:
-	insmod ./$(TARGET_MODULE).ko
+	sudo insmod ./$(TARGET_MODULE).ko
 
 unload:
-	rmmod ./$(TARGET_MODULE).ko
+	sudo rmmod ./$(TARGET_MODULE).ko
 
 endif
 
