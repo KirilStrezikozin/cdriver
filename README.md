@@ -76,6 +76,5 @@ sudo dd if=/dev/strezlcd of=current.rgb565
 
 - Freeing CE0 means the `spidev0.0` node disappears while the module is loaded;
   it returns after `rmmod` + re-probe (or reboot).
-- Image format is **big-endian RGB565**, 160×128, row-major — exactly what
-  `img2lcd.py` emits. Short writes update only the sectors touched.
+- Image format is **big-endian RGB565**, 160×128, row-major. See `img2lcd.py`.
 - Verified against the 6.6 kernel API surface (matches Raspberry Pi OS 6.6.x).
